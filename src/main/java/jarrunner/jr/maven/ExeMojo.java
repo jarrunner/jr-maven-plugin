@@ -70,6 +70,8 @@ public final class ExeMojo extends AbstractMojo {
     /** Where each platform's zip is downloaded from; {sha8}, {platform}, {name} and {ext} are replaced. Default: the release's
      *  base url (releaseBaseUrl, else the folder of jarUrl) plus the zip's file name. */
     @Parameter(property = "jr.nativeUrl") String nativeUrl;
+    /** Compression level of each native library zip, 0 to 9 (java.util.zip.Deflater); default 9, the maximum. The zip stays reproducible at any level. */
+    @Parameter(property = "jr.nativeZipLevel", defaultValue = "9") int nativeZipLevel;
     /** Per-launch check of the native library: crc32 (jr's default), sha256 or none. */
     @Parameter(property = "jr.nativeVerify") String nativeVerify;
     /** Per-run jar check for a downloaded jar: crc32 (default), sha256 or none. */
@@ -308,7 +310,7 @@ public final class ExeMojo extends AbstractMojo {
             String base = releaseBaseUrl;
             if (base == null && resolvedJarUrl != null) base = resolvedJarUrl.substring(0, resolvedJarUrl.lastIndexOf('/') + 1);
             if (base != null && !base.endsWith("/")) base += "/";
-            nativeBake = new NativeBake(nativeLibraries, name, new File(outputDirectory, "native"), nativeUrl, base, nativeVerify);
+            nativeBake = new NativeBake(nativeLibraries, name, new File(outputDirectory, "native"), nativeUrl, base, nativeVerify, nativeZipLevel);
             for (var z : nativeBake.zips) getLog().info("native library zip: " + z);
         }
         return nativeBake;

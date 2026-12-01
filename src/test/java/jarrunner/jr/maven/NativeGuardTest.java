@@ -182,6 +182,20 @@ class NativeGuardTest {
         assertEquals("crc32", bake.node.get("verify"));
     }
 
+    @Test void zipLevelIsConfigurableAndReproducible() throws Exception {
+        var lib = file("lib3.dll", pe(0x8664, List.of("graal_create_isolate", "jr_main")));
+        var l = List.of(new NativeLibrary("windows-x86_64", lib.toFile(), null));
+        var stored = new NativeBake(l, "myapp", dir.resolve("z0").toFile(), null, "https://example.org/dl/", null, 0);
+        var stored2 = new NativeBake(l, "myapp", dir.resolve("z0b").toFile(), null, "https://example.org/dl/", null, 0);
+        var best = new NativeBake(l, "myapp", dir.resolve("z9").toFile(), null, "https://example.org/dl/", null, 9);
+        var dflt = new NativeBake(l, "myapp", dir.resolve("zd").toFile(), null, "https://example.org/dl/", null);
+        assertEquals(stored.zips.get(0).getName(), stored2.zips.get(0).getName(), "same level, same zip");
+        assertEquals(best.zips.get(0).getName(), dflt.zips.get(0).getName(), "the default is level 9");
+        assertTrue(stored.zips.get(0).length() > best.zips.get(0).length() || !stored.zips.get(0).getName().equals(best.zips.get(0).getName()));
+        assertThrows(MojoExecutionException.class, () -> new NativeBake(l, "myapp", dir.resolve("z10").toFile(), null, "https://example.org/dl/", null, 10));
+        assertThrows(MojoExecutionException.class, () -> new NativeBake(l, "myapp", dir.resolve("zm").toFile(), null, "https://example.org/dl/", null, -1));
+    }
+
     @Test void bakeNeedsAnAddress() throws Exception {
         var lib = file("lib2.dll", pe(0x8664, List.of("graal_create_isolate", "jr_main")));
         var ex = assertThrows(MojoExecutionException.class, () -> new NativeBake(List.of(new NativeLibrary("windows-x86_64", lib.toFile(), null)), "myapp", dir.resolve("o3").toFile(), null, null, null));

@@ -20,13 +20,19 @@ import org.apache.maven.plugin.MojoExecutionException;
  *  a flat zip of the library named {@code <name>-<platform>-<sha8>.<ext>.zip} (the entry inside is {@code <name>-<platform>.<ext>},
  *  so the zip's own hash does not depend on its name; the config carries it as native.platforms.<p>.file), the zip's
  *  SHA-256 (what jr checks after the download), the library's CRC32 (jr's per-launch check) and SHA-256, and the url.
- *  The zip is written the same way every time (fixed entry time, maximum deflate), so a rebuild of the same library has the same hash. */
+ *  The zip is written the same way every time (fixed entry time, deflate at the chosen level, default maximum), so a rebuild of the same library has the same hash. */
 final class NativeBake {
     final Map<String, Object> node = new LinkedHashMap<>();
     final List<File> zips = new ArrayList<>();
 
     /** @param urlPattern may hold {sha8}, {platform}, {name}, {ext}; its default is the release's base url plus the zip's file name */
     NativeBake(List<NativeLibrary> libs, String name, File outDir, String urlPattern, String baseUrl, String verify) throws Exception {
+        this(libs, name, outDir, urlPattern, baseUrl, verify, Deflater.BEST_COMPRESSION);
+    }
+
+    /** @param zipLevel java.util.zip.Deflater level 0 to 9 of the zip (9 is the default: a native library is downloaded once per version) */
+    NativeBake(List<NativeLibrary> libs, String name, File outDir, String urlPattern, String baseUrl, String verify, int zipLevel) throws Exception {
+        if (zipLevel < 0 || zipLevel > 9) throw new MojoExecutionException("nativeZipLevel must be 0 to 9 (java.util.zip.Deflater levels), not " + zipLevel);
         var platforms = new LinkedHashMap<String, Object>();
         for (var lib : libs) {
             NativeGuard.check(lib.platform, lib.file == null ? null : lib.file.toPath());
@@ -36,7 +42,7 @@ final class NativeBake {
             outDir.mkdirs();
             var tmp = new File(outDir, inside + ".zip.tmp");
             var libDigest = digests(lib.file);
-            zip(lib.file, inside, tmp);
+            zip(lib.file, inside, tmp, zipLevel);
             var zipSha = digests(tmp).sha;
             var sha8 = zipSha.substring(0, 8);
             var zipName = name + "-" + lib.platform + "-" + sha8 + "." + ext + ".zip";
@@ -82,9 +88,9 @@ final class NativeBake {
     }
 
 
-    private static void zip(File lib, String entryName, File out) throws IOException {
+    private static void zip(File lib, String entryName, File out, int level) throws IOException {
         try (var z = new ZipOutputStream(Files.newOutputStream(out.toPath()))) {
-            z.setLevel(Deflater.BEST_COMPRESSION);
+            z.setLevel(level);
             var e = new ZipEntry(entryName);
             e.setTime(315532800000L); // 1980-01-01: the same bytes for the same library
             z.putNextEntry(e);
