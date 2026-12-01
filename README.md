@@ -67,7 +67,30 @@ mvn -Djr.installDir=<dir> package    also copies the exe to <dir>
 - `jvmMode` (`dll` runs the JVM inside the exe, so the process carries the app's name), `vmArgs` (a list), `appArgs` (a list), `javaArgs` (instead of a jar, for a classpath launch), `aot`.
 - `icon` (a 256px PNG-compressed entry; if the small caption icon looks smeared, add hand-drawn 16-32px entries case by case, see jr's README and `icon/jr-icon.ico`), `fileDescription` (what Task Manager shows, default the name), `productName`, `companyName`, `copyright`.
 - `architectures`: `x86_64` (default) and/or `arm64`; with several, the exes are named `<name>-windows-<arch>.exe`.
+- `nativeLibraries`, `nativeUrl` (`jr.nativeUrl`), `nativeVerify` (`jr.nativeVerify`): a GraalVM-built native library per platform, and how jr checks it at every launch. See "Native images" below: the plugin does not build them, and there is no on/off switch.
 - `outputDirectory` (default `target/jr`), `installDir` (`jr.installDir`), `skip` (`jr.skip`).
+
+## Native images
+
+jr and this plugin do not build native images. A native image is a GraalVM `native-image --shared` build of your app, done by you (or your CI) for each platform; the plugin only takes the finished library, checks it, zips it and tells jr where to download it. Turning native on does not mean anything compiles for you, so there is no `<native>true</native>`: a platform runs native only if you hand the plugin that platform's library, and the build fails if you declare one that is missing or is not the right kind of file.
+
+1. Build the library with GraalVM's `native-image --shared` for the platform, with the jr entry points in it: an exported `jr_main(thread, argc, argv)` (a `@CEntryPoint` that calls your `main`, returns the exit code and joins your non-daemon threads) and, optionally, `jr_set_exit_callback(thread, void(*)(void))`; `--shared` itself exports `graal_create_isolate`. The first app to do this and its entry class are described in jr's `docs/apps.md`, "A GraalVM native image inside jr's process".
+2. Declare each library, per platform (`windows-x86_64`, `windows-aarch64`, `macos-arm64`, `macos-x86_64`, `linux-x86_64`, `linux-aarch64`), pointing at the file the build produced:
+
+```xml
+<nativeLibraries>
+  <nativeLibrary>
+    <platform>windows-x86_64</platform>
+    <file>${project.build.directory}/native/myapp.dll</file>
+  </nativeLibrary>
+</nativeLibraries>
+<nativeUrl>https://github.com/me/myapp/releases/download/v${project.version}/{name}-{platform}-{sha8}.{ext}.zip</nativeUrl> <!-- optional -->
+<nativeVerify>crc32</nativeVerify> <!-- optional: crc32 (default), sha256 or none, the check jr makes at every launch -->
+```
+
+3. The plugin writes, for each platform, `<name>-<platform>-<sha8>.<dll|dylib|so>.zip` (a flat zip holding the library as `<name>-<platform>.<ext>`, the same bytes every time) into the release folder and SHA256SUMS, and bakes the zip's SHA-256, the library's CRC32 and SHA-256 and the address into the exe's config. Without `nativeUrl` the address is the release's base url (`releaseBaseUrl`, else the folder of `jarUrl`) plus the zip's name. An exe takes only its own platform's entry; a platform you did not list runs the jar, which stays the fallback for every platform.
+
+What the guard checks for every declared library, and fails the build when it is not so: the file exists (a CI step that should have brought another platform's library but did not fails by name); on Windows, the PE export table: the right machine (x86_64 or aarch64) and the exports `jr_main` and `graal_create_isolate`; on macOS and Linux, the Mach-O (dylib, right CPU) or ELF (shared object, right CPU) header and that both names are in the file as whole symbol strings. The limit of the macOS and Linux check: it does not parse those formats' symbol tables, so it proves "a shared library of that platform that names jr's entry points", not that they work; a run of the baked exe is the proof of that. The message of a failed check says that jr and the plugin do not compile native images, that the library must come from `native-image --shared` for that platform with the jr entry points, and points here.
 
 ## macOS (1.2.0)
 

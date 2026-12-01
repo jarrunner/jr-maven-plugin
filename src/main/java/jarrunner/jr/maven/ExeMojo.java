@@ -62,6 +62,16 @@ public final class ExeMojo extends AbstractMojo {
     @Parameter String supportEmail;
     @Parameter String supportIssues;
     @Parameter String supportUrl;
+    /** Native images (PRP 001W): the libraries GraalVM's native-image --shared produced, one per platform. jr and this plugin
+     *  do not compile native images, and there is no switch that turns native on: a platform runs native only if its built
+     *  library is listed here, and the build fails if a listed file is missing or is not a shared library with jr's entry
+     *  points. See the README section "Native images". */
+    @Parameter List<NativeLibrary> nativeLibraries;
+    /** Where each platform's zip is downloaded from; {sha8}, {platform}, {name} and {ext} are replaced. Default: the release's
+     *  base url (releaseBaseUrl, else the folder of jarUrl) plus the zip's file name. */
+    @Parameter(property = "jr.nativeUrl") String nativeUrl;
+    /** Per-launch check of the native library: crc32 (jr's default), sha256 or none. */
+    @Parameter(property = "jr.nativeVerify") String nativeVerify;
     /** Per-run jar check for a downloaded jar: crc32 (default), sha256 or none. */
     @Parameter(property = "jr.jarVerify") String jarVerify;
     /** x86_64 and/or arm64. One architecture gives name.exe; several give name-windows-ARCH.exe. */
@@ -149,7 +159,7 @@ public final class ExeMojo extends AbstractMojo {
         try {
             outputDirectory.mkdirs();
             var json = new File(outputDirectory, name + ".jrc.json");
-            Files.writeString(json.toPath(), mapper().writeValueAsString(config()));
+            Files.writeString(json.toPath(), render(mapper(), config()));
             getLog().info("jrc-json: " + json);
             Map<String, File> exes = new LinkedHashMap<>();
             if (windows) {
@@ -215,7 +225,7 @@ public final class ExeMojo extends AbstractMojo {
                 var onMac = System.getProperty("os.name", "").startsWith("Mac");
                 jarPathOverride = local && !onMac ? jar.getName() : null;
                 if (jarPathOverride != null) getLog().info("macOS binary: expects " + jar.getName() + " beside it (set jarPath, or source maven/url, to change that)");
-                var cfg = compact.writeValueAsString(config());
+                var cfg = render(compact, config());
                 jarPathOverride = null;
                 files.put("exe/" + MacOutputs.platform(arch), mac.binary(arch, cfg));
             } else {
@@ -226,7 +236,7 @@ public final class ExeMojo extends AbstractMojo {
                     getLog().warn("macOS app: source=path names " + jar.getAbsolutePath() + ", a path on this build machine;"
                             + " for an app that runs on a Mac, use source maven or url, or set jarPath");
                 }
-                files.put("app/" + MacOutputs.platform(arch), mac.app(arch, compact.writeValueAsString(config())));
+                files.put("app/" + MacOutputs.platform(arch), mac.app(arch, render(compact, config())));
             }
         }
         return files;
@@ -264,6 +274,7 @@ public final class ExeMojo extends AbstractMojo {
         }
         var withJar = javaArgs == null;
         var extra = new ArrayList<File>(releaseFiles == null ? List.of() : releaseFiles);
+        if (nativeBake() != null) extra.addAll(nativeBake().zips);
         var jarName = resolvedJarUrl != null && source.equals("url") ? resolvedJarUrl.substring(resolvedJarUrl.lastIndexOf('/') + 1) : jar.getName();
         new ReleaseWriter(getLog(), releaseDirectory, name, appId, appVersion, updateChannel, base)
                 .write(exes, macFiles, withJar ? jar : null, jarName, extra, updateMergeFrom);
@@ -286,6 +297,29 @@ public final class ExeMojo extends AbstractMojo {
             }
         }
         return new String[]{HexFormat.of().formatHex(md.digest()), String.format("%08x", crc.getValue())};
+    }
+
+    private NativeBake nativeBake;
+
+    /** The native libraries declared for this build, guarded and baked (once: the config is rendered several times). */
+    private NativeBake nativeBake() throws Exception {
+        if (nativeLibraries == null || nativeLibraries.isEmpty()) return null;
+        if (nativeBake == null) {
+            String base = releaseBaseUrl;
+            if (base == null && resolvedJarUrl != null) base = resolvedJarUrl.substring(0, resolvedJarUrl.lastIndexOf('/') + 1);
+            if (base != null && !base.endsWith("/")) base += "/";
+            nativeBake = new NativeBake(nativeLibraries, name, new File(outputDirectory, "native"), nativeUrl, base, nativeVerify);
+            for (var z : nativeBake.zips) getLog().info("native library zip: " + z);
+        }
+        return nativeBake;
+    }
+
+    /** The config as JSON, with the native section (its key is a Java keyword, so it is added to the tree here). */
+    private String render(ObjectMapper mapper, JrcConfig c) throws Exception {
+        var tree = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.valueToTree(c);
+        var n = nativeBake();
+        if (n != null) tree.set("native", mapper.valueToTree(n.node));
+        return mapper.writeValueAsString(tree);
     }
 
     static ObjectMapper mapper() {
