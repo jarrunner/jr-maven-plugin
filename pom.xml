@@ -4,7 +4,7 @@
 
   <groupId>io.github.jarrunner</groupId>
   <artifactId>jr-maven-plugin</artifactId>
-  <version>1.7.0-SNAPSHOT</version>
+  <version>1.7.0</version>
   <packaging>maven-plugin</packaging>
 
   <name>jr-maven-plugin</name>
@@ -44,7 +44,7 @@
          downloaded at build time and checked against these SHA-256 sums, copied from that release's SHA256SUMS.
          The Windows exes are the jr-noicon-* builds: an app exe carries an icon only when its own pom names one.
          To move to a new jr release, change jr.release and the five sums together. -->
-    <jr.release>1.5.0-beta.1</jr.release>
+    <jr.release>1.5.0</jr.release>
     <jr.sha256.windows-x86_64>ad52e8c01fce53e53421e5bbb9fd992408fe0efd4275efff275bbd950543f95b</jr.sha256.windows-x86_64>
     <jr.sha256.windows-arm64>3241916bb57b2f552deb3ba710dd24eb3189af5505f76fe64ddde9121ca5acf9</jr.sha256.windows-arm64>
     <jr.sha256.macos>de810057f9c7770a0f328ee7b29946d7f499c3f5568e70c716118f56bd3803ee</jr.sha256.macos>
@@ -134,6 +134,8 @@
         <configuration>
           <outputDirectory>${jr.dist}</outputDirectory>
           <failOnError>true</failOnError>
+          <!-- a file already in jr-bin is always replaced: the downloaded bytes must match the pinned sha256 -->
+          <overwrite>true</overwrite>
         </configuration>
         <executions>
           <execution>
