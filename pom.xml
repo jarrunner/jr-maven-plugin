@@ -4,7 +4,7 @@
 
   <groupId>io.github.jarrunner</groupId>
   <artifactId>jr-maven-plugin</artifactId>
-  <version>1.8.0-SNAPSHOT</version>
+  <version>1.8.0</version>
   <packaging>maven-plugin</packaging>
 
   <name>jr-maven-plugin</name>
@@ -44,12 +44,12 @@
          downloaded at build time and checked against these SHA-256 sums, copied from that release's SHA256SUMS.
          The Windows exes are the jr-noicon-* builds: an app exe carries an icon only when its own pom names one.
          To move to a new jr release, change jr.release and the five sums together. -->
-    <jr.release>1.5.0</jr.release>
-    <jr.sha256.windows-x86_64>ad52e8c01fce53e53421e5bbb9fd992408fe0efd4275efff275bbd950543f95b</jr.sha256.windows-x86_64>
-    <jr.sha256.windows-arm64>3241916bb57b2f552deb3ba710dd24eb3189af5505f76fe64ddde9121ca5acf9</jr.sha256.windows-arm64>
-    <jr.sha256.macos>de810057f9c7770a0f328ee7b29946d7f499c3f5568e70c716118f56bd3803ee</jr.sha256.macos>
-    <jr.sha256.macos-arm64>2e5499ea172a883c58372a92691d3035f60917ef4d8604dafdff90598356b79a</jr.sha256.macos-arm64>
-    <jr.sha256.macos-x86_64>4a9e01c2384ff9b9f12a3b4f2a1d43b0f0d888fec18647acfafa5b0672740db6</jr.sha256.macos-x86_64>
+    <jr.release>1.6.0</jr.release>
+    <jr.sha256.windows-x86_64>c3b7f9478e8f6737a716e89ded80caa0631a2a2f901e1bad19d894a03ec21b61</jr.sha256.windows-x86_64>
+    <jr.sha256.windows-arm64>aa09cba42a58d7f591663ea98291e66244ee597aafb9683081a1c477c643f2cd</jr.sha256.windows-arm64>
+    <jr.sha256.macos>4f4b7afba26e75b0dfa3689cd7175b37fa9626ef282326648040b3f13c29f9dd</jr.sha256.macos>
+    <jr.sha256.macos-arm64>7ca9df12ed24296e3929ddd41a1c8050d3c96d5cc09047b5e87969b57c9a34e9</jr.sha256.macos-arm64>
+    <jr.sha256.macos-x86_64>60f97a22c1158c6c6a028b3c65ee2a72583022c22d12f7aac21e727e837f8e03</jr.sha256.macos-x86_64>
     <jr.download>https://github.com/jarrunner/jr/releases/download/v${jr.release}</jr.download>
     <jr.dist>${project.build.directory}/jr-bin</jr.dist>
   </properties>
