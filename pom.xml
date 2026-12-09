@@ -43,13 +43,15 @@
     <!-- The jr binaries this plugin bundles come from a jr release (https://github.com/jarrunner/jr/releases),
          downloaded at build time and checked against these SHA-256 sums, copied from that release's SHA256SUMS.
          The Windows exes are the jr-noicon-* builds: an app exe carries an icon only when its own pom names one.
-         To move to a new jr release, change jr.release and the five sums together. -->
-    <jr.release>1.6.1</jr.release>
-    <jr.sha256.windows-x86_64>d3ae1d674949abde88111540bda4a29b93d890c6499c2b8d503620e12e6485ce</jr.sha256.windows-x86_64>
-    <jr.sha256.windows-arm64>b09c424eab1cd7f2e7af95cbb02f9bbf6a0247807cc2d71ec5b4cca9d7e26d37</jr.sha256.windows-arm64>
-    <jr.sha256.macos>d56d7dd58d5884ce5429103a8f4ad5757244c78bb6bb2a160e264d8cee990854</jr.sha256.macos>
-    <jr.sha256.macos-arm64>973af313370e58f4a514daeea8de0b557909c628c1a5f78c0b2e73feb8eab9a6</jr.sha256.macos-arm64>
-    <jr.sha256.macos-x86_64>05e5f7e52f4270e3fe9d148e49181946b6f3528f19e90bab03f5fdfb5f666645</jr.sha256.macos-x86_64>
+         To move to a new jr release, change jr.release and the seven sums together. -->
+    <jr.release>1.7.0</jr.release>
+    <jr.sha256.windows-x86_64>710b459704fed6de4cc1a5958ac4558f696095f73127e51e1cbf93fb62877db5</jr.sha256.windows-x86_64>
+    <jr.sha256.windows-arm64>69134e071d1cce56be1104c61fb8abc436e1b01dd29e5c73b609ad9a773e01c8</jr.sha256.windows-arm64>
+    <jr.sha256.macos>9ea222c216278167a43757abd4d865016d0762a99fa89585379662ded68bcc0e</jr.sha256.macos>
+    <jr.sha256.macos-arm64>ca0a658913e325acd6734614765021fe649dd81237474447406a5307f34d2dda</jr.sha256.macos-arm64>
+    <jr.sha256.macos-x86_64>6bff79840d962973e02cbedce26999a2fb917286dcd21d71cba25bab1a6acbd2</jr.sha256.macos-x86_64>
+    <jr.sha256.linux-x86_64>64cabf78eb9e50a0a2c3239d52d663f0fb60799a4a0781268b391fd263a87fa9</jr.sha256.linux-x86_64>
+    <jr.sha256.linux-aarch64>9fb7ff3e8d9abc6786b1966190b9cf9ed7a5be6b9828f3a906a1065c842dd132</jr.sha256.linux-aarch64>
     <jr.download>https://github.com/jarrunner/jr/releases/download/v${jr.release}</jr.download>
     <jr.dist>${project.build.directory}/jr-bin</jr.dist>
   </properties>
@@ -123,6 +125,14 @@
         </includes>
       </resource>
       <resource>
+        <directory>${jr.dist}</directory>
+        <targetPath>jarrunner/jr/maven</targetPath>
+        <includes>
+          <include>jr-linux-x86_64</include>
+          <include>jr-linux-aarch64</include>
+        </includes>
+      </resource>
+      <resource>
         <directory>src/main/resources</directory>
       </resource>
     </resources>
@@ -183,6 +193,24 @@
             <configuration>
               <uri>${jr.download}/jr-macos-x86_64</uri>
               <sha256>${jr.sha256.macos-x86_64}</sha256>
+            </configuration>
+          </execution>
+          <execution>
+            <id>jr-linux-x86_64</id>
+            <phase>generate-resources</phase>
+            <goals><goal>wget</goal></goals>
+            <configuration>
+              <uri>${jr.download}/jr-linux-x86_64</uri>
+              <sha256>${jr.sha256.linux-x86_64}</sha256>
+            </configuration>
+          </execution>
+          <execution>
+            <id>jr-linux-aarch64</id>
+            <phase>generate-resources</phase>
+            <goals><goal>wget</goal></goals>
+            <configuration>
+              <uri>${jr.download}/jr-linux-aarch64</uri>
+              <sha256>${jr.sha256.linux-aarch64}</sha256>
             </configuration>
           </execution>
         </executions>

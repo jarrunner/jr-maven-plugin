@@ -19,9 +19,9 @@ class BundledJrPinsTest {
         assertTrue(pom.contains("<overwrite>true</overwrite>"), "download-maven-plugin must overwrite an existing file");
         var wgets = Pattern.compile("<goal>wget</goal>").matcher(pom).results().count();
         var sums = Pattern.compile("<sha256>\\$\\{jr\\.sha256\\.[a-z0-9_-]+\\}</sha256>").matcher(pom).results().count();
-        assertEquals(5, wgets);
+        assertEquals(7, wgets);
         assertEquals(wgets, sums, "every download names its sha256");
-        for (var k : new String[] {"windows-x86_64", "windows-arm64", "macos", "macos-arm64", "macos-x86_64"}) {
+        for (var k : new String[] {"windows-x86_64", "windows-arm64", "macos", "macos-arm64", "macos-x86_64", "linux-x86_64", "linux-aarch64"}) {
             var tag = "jr.sha256." + k;
             assertTrue(Pattern.compile("<" + Pattern.quote(tag) + ">[0-9a-f]{64}</" + Pattern.quote(tag) + ">").matcher(pom).find(), k);
         }

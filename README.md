@@ -2,12 +2,12 @@
 
 # jr-maven-plugin
 
-Give your Java app its own launcher from `mvn package`: a Windows exe and a macOS binary or app, with your name, icon and version, run by [jr](https://github.com/jarrunner/jr).
+Give your Java app its own launcher from `mvn package`: a Windows exe, a macOS binary or app, and Linux binaries, with your name, icon and version, run by [jr](https://github.com/jarrunner/jr).
 
 - **One file to ship.** The exe carries the app's settings (Java version, JVM options, arguments). jr checks them while the build runs, so a bad setting fails the build rather than your user's launch.
 - **Java and the jar arrive by themselves.** jr finds or downloads Java. A release exe can fetch its jar on first run and check it against the SHA-256 baked in.
 - **Updates.** With an `updateUrl`, `myapp -Xjr:update` moves the app to its next version, even while it runs.
-- **Windows and macOS from one build**, on your machine or in CI.
+- **Windows, macOS and Linux from one build**, on your machine or in CI.
 
 **Try it:** add the plugin block below after your shade plugin and run `mvn package`. `target/jr/<artifactId>.exe` runs the jar you just built. The [tutorial](docs/tutorial.md) takes you from there to releases, updates and GitHub Actions.
 
@@ -19,7 +19,7 @@ The plugin builds a [jr](https://github.com/jarrunner/jr) launcher exe for a Jav
 
 It hashes the app's shaded jar (SHA-256 and CRC32), writes the jrc-json, and has jr itself check and bake that config, the icon and the version info into a copy of the jr exe bundled in the plugin. The result is one exe that carries everything it needs: its config cannot be overridden by a file beside it, and a release exe fetches its jar on first run, verifies it, and updates itself with `-Xjr:update`.
 
-The Windows exes are stamped through Windows' own resource calls, so they are built on Windows (on another OS that part logs a warning and is skipped); the macOS outputs (see below) are built on any OS. On Maven Central as `io.github.jarrunner:jr-maven-plugin:1.9.0`, which bundles jr 1.6.1. The plugin bundles the jr binaries of one jr release, without the jr icon: the build downloads them from [jr's releases](https://github.com/jarrunner/jr/releases) and checks each against a SHA-256 sum written in the pom (`jr.release` and the `jr.sha256.*` properties), so `mvn install` needs nothing else.
+The Windows exes are stamped through Windows' own resource calls, so they are built on Windows (on another OS that part logs a warning and is skipped); the macOS and Linux outputs (see below) are built on any OS. On Maven Central as `io.github.jarrunner:jr-maven-plugin:1.9.0`, which bundles jr 1.6.1. The plugin bundles the jr binaries of one jr release, without the jr icon: the build downloads them from [jr's releases](https://github.com/jarrunner/jr/releases) and checks each against a SHA-256 sum written in the pom (`jr.release` and the `jr.sha256.*` properties), so `mvn install` needs nothing else.
 
 New to it? [docs/tutorial.md](docs/tutorial.md) walks through a Windows exe and a macOS binary from one build, icons for both, releases and updates, and GitHub Actions.
 
@@ -97,7 +97,7 @@ What the guard checks for every declared library, and fails the build when it is
 
 **A Windows-only app has nothing to do here.** `platforms` defaults to `windows`, and none of the `macos*` settings below, nor the permission check, is read unless `macos` is listed in `platforms` (or a build passes `-Djr.platforms=macos`). Read on only when the app is also built for a Mac.
 
-`platforms` (`jr.platforms`): `windows` (default) and/or `macos`. The Windows exes are stamped with Windows' own resource calls, so they are built only on Windows. The macOS outputs are built on any OS, Windows and CI included, and land in `target/jr/macos/`:
+`platforms` (`jr.platforms`): `windows` (default), `macos` and/or `linux` (see "Linux" below). The Windows exes are stamped with Windows' own resource calls, so they are built only on Windows. The macOS outputs are built on any OS, Windows and CI included, and land in `target/jr/macos/`:
 
 - **A GUI app or a command-line tool.** Both are built the same way; what differs is how the user installs them. A GUI app runs `-Xjr:install` (usually through its own `install` command) and becomes an `.app`. A command-line tool is only copied into `~/.local/bin` and stays a plain binary with no Dock tile: do not call `-Xjr:install` or jr-apputils' `Install` for it.
 - `macosForms` (`jr.macosForms`): `binary` (default) and/or `app`.
@@ -144,6 +144,15 @@ What the guard checks for every declared library, and fails the build when it is
 - How the config gets in: jr's macOS build carries an empty `__DATA,__jrc` section (32 KB since PRP-42; jr 1.3.1 and earlier: 16 KB). The plugin writes the config there, followed by the app's bundle files (below), and recomputes the affected page hashes of the binary's ad-hoc signature, so the result runs on Apple silicon without a Mac in the build. jr reads its config from there and from nowhere else, as on Windows.
 - Signing: ad hoc only, with no Apple Developer ID. A copy downloaded with a browser is blocked by Gatekeeper until the user allows it (System Settings, Privacy & Security, Open Anyway). Installing with `curl` avoids that. See jr's `docs/macos.md`.
 - In a release, the binary and the app's zip are published, listed in `SHA256SUMS`, and written into the update file (PRP-42): the binary under `exe`, the zip under `app`, each keyed `macos-<architecture>` (`macos-universal`, `macos-arm64`, `macos-x86_64`). `-Xjr:update` on a Mac replaces a bare binary in place, and an app as a whole bundle (see jr's `docs/development.md`, self-update). Needs a jr release whose macOS build has `-Xjr:update` (after 1.3.1).
+
+## Linux (1.10.0)
+
+`platforms` takes `linux` too (`-Djr.platforms=linux`, or with the others: `windows`, `macos`, `linux`). Like the macOS outputs, the Linux binaries are built on any OS, Windows and CI included, and land in `target/jr/linux/`:
+- `linuxArchitectures` (`jr.linuxArchitectures`): `x86_64` and/or `aarch64` (`arm64` is taken as `aarch64`); default both. Each is `<name>-linux-<arch>`, for any distribution with glibc 2.17 or newer.
+- How the config gets in: the plugin appends it to the jr-linux binary of that architecture (the config, its length as 4 little-endian bytes, then `JRCTAIL1`), which jr 1.7.0 and later reads from `/proc/self/exe`. Nothing else in the binary changes. Building again replaces the config.
+- `source=path` with no `jarPath`, built on another OS: the build machine's path means nothing on Linux, so the binary expects the jar beside it (it logs this). Built on Linux, it runs the build's own jar, as on Windows.
+- In a release, each binary is published under its own name, listed in `SHA256SUMS`, and written into the update file under `exe`, keyed `linux-x86_64` and `linux-aarch64`, the keys `-Xjr:update` looks for on Linux.
+- Not on Linux yet: `-Xjr:install` (macOS only; put the binary on the PATH yourself, `~/.local/bin` is usual) and native libraries (the jar runs).
 
 ## The release folder (1.2.0)
 

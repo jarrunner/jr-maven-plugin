@@ -232,7 +232,7 @@ final class MacOutputs {
         }
     }
 
-    private static void executable(Path p) {
+    static void executable(Path p) {
         try {
             Files.setPosixFilePermissions(p, PosixFilePermissions.fromString("rwxr-xr-x"));
         } catch (UnsupportedOperationException | IOException e) {

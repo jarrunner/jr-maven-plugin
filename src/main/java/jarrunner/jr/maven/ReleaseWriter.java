@@ -16,7 +16,7 @@ import java.util.TreeMap;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.logging.Log;
 
-/** The files a release publishes, in one folder: the exe(s), the macOS binary and app zip, the jar under the name its url
+/** The files a release publishes, in one folder: the exe(s), the macOS binary and app zip, the Linux binaries, the jar under the name its url
  *  downloads, version.txt, any extra files, SHA256SUMS, and the update file -Xjr:update reads
  *  (jr's update format 1). The jar is copied from the bytes the exe's sha256 was taken from, so
  *  what the exe expects and what the release carries cannot disagree. */
@@ -35,7 +35,7 @@ final class ReleaseWriter {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
     }
 
-    void write(Map<String, File> exes, Map<String, File> mac, File jar, String jarName, List<File> extra, File mergeFrom) throws Exception {
+    void write(Map<String, File> exes, Map<String, File> binaries, File jar, String jarName, List<File> extra, File mergeFrom) throws Exception {
         for (var f : extra) {
             if (!f.isFile()) throw new MojoExecutionException("releaseFiles: " + f + " does not exist; build it before this goal runs");
         }
@@ -44,13 +44,13 @@ final class ReleaseWriter {
         }
         dir.mkdirs();
         for (var exe : exes.values()) copy(exe, exe.getName());
-        for (var e : mac.entrySet()) copy(e.getValue(), releaseName(e.getKey(), e.getValue()));
+        for (var e : binaries.entrySet()) copy(e.getValue(), releaseName(e.getKey(), e.getValue()));
         if (jar != null) copy(jar, jarName);
         for (var f : extra) copy(f, f.getName());
         Files.writeString(new File(dir, "version.txt").toPath(), version);
         writeSums();
         var update = new File(dir, name + ".update.json");
-        Files.writeString(update.toPath(), ExeMojo.mapper().writeValueAsString(updateFile(exes, mac, mergeFrom)) + "\n");
+        Files.writeString(update.toPath(), ExeMojo.mapper().writeValueAsString(updateFile(exes, binaries, mergeFrom)) + "\n");
         log.info("release: " + dir + " (update file " + update.getName() + ")");
     }
 
@@ -69,7 +69,7 @@ final class ReleaseWriter {
         Files.writeString(new File(dir, "SHA256SUMS").toPath(), b);
     }
 
-    private JsonNode updateFile(Map<String, File> exes, Map<String, File> mac, File mergeFrom) throws Exception {
+    private JsonNode updateFile(Map<String, File> exes, Map<String, File> binaries, File mergeFrom) throws Exception {
         var m = ExeMojo.mapper();
         var old = mergeFrom != null && mergeFrom.isFile() ? m.readTree(mergeFrom) : m.createObjectNode();
         if (old.has("format") && old.get("format").asInt() != 1) {
@@ -97,8 +97,8 @@ final class ReleaseWriter {
             exe.putObject(platform(e.getKey())).put("sha256", sha256(e.getValue()))
                     .putArray("urls").add(baseUrl + e.getValue().getName());
         }
-        // macOS (PRP-42): "exe/macos-<arch>" is a bare binary, "app/macos-<arch>" an app's zip, which jr swaps in whole
-        for (var e : mac.entrySet()) {
+        // macOS (PRP-42) and Linux: "exe/<platform>" is a bare binary, "app/macos-<arch>" an app's zip, which jr swaps in whole
+        for (var e : binaries.entrySet()) {
             var slash = e.getKey().indexOf('/');
             var section = release.has(e.getKey().substring(0, slash)) ? (ObjectNode) release.get(e.getKey().substring(0, slash))
                     : release.putObject(e.getKey().substring(0, slash));
@@ -111,12 +111,13 @@ final class ReleaseWriter {
         return root;
     }
 
-    /** A macOS file's name in the release: as built for universal; for one architecture, with it added (myapp-macos-arm64,
-     *  myapp-1.0-macos-arm64.zip), so both architectures' files fit in one release. key is "exe/macos-arm64" etc. */
+    /** A macOS or Linux file's name in the release: as built for universal macOS and for Linux (already myapp-linux-x86_64);
+     *  for one macOS architecture, with it added (myapp-macos-arm64, myapp-1.0-macos-arm64.zip), so both architectures'
+     *  files fit in one release. key is "exe/macos-arm64", "exe/linux-aarch64" etc. */
     static String releaseName(String key, File f) {
         var platform = key.substring(key.indexOf('/') + 1);
         var n = f.getName();
-        if (platform.equals("macos-universal")) return n;
+        if (platform.equals("macos-universal") || platform.startsWith("linux-")) return n;
         var arch = platform.substring("macos-".length());
         return n.endsWith("-macos.zip") ? n.substring(0, n.length() - ".zip".length()) + "-" + arch + ".zip" : n + "-macos-" + arch;
     }

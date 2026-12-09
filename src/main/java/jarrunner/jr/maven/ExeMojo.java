@@ -97,9 +97,11 @@ public final class ExeMojo extends AbstractMojo {
     @Parameter List<File> releaseFiles;
     /** An existing update file whose channels and other releases the new one keeps. */
     @Parameter(property = "jr.updateMergeFrom") File updateMergeFrom;
-    /** windows and/or macos (PRP-36). Default windows. The Windows exes are stamped with Windows' own resource
-     *  calls, so they are built only on Windows; the macOS outputs are built on any OS. */
+    /** windows, macos and/or linux (PRP-36, jr PRP 0025). Default windows. The Windows exes are stamped with Windows' own
+     *  resource calls, so they are built only on Windows; the macOS and Linux outputs are built on any OS. */
     @Parameter(property = "jr.platforms") List<String> platforms;
+    /** x86_64 and/or aarch64 (arm64 is taken as aarch64). Default both: each is name-linux-ARCH. */
+    @Parameter(property = "jr.linuxArchitectures") List<String> linuxArchitectures;
     /** binary (one file, config embedded, no icon) and/or app (an .app bundle with icon, plus a zip of it). Default binary. */
     @Parameter(property = "jr.macosForms") List<String> macosForms;
     /** arm64, x86_64 or universal (one fat binary for both). Default universal. */
@@ -145,7 +147,7 @@ public final class ExeMojo extends AbstractMojo {
         }
         var plats = platforms == null || platforms.isEmpty() ? List.of("windows") : platforms;
         for (var p : plats) {
-            if (!p.equals("windows") && !p.equals("macos")) throw new MojoExecutionException("platforms takes windows and/or macos, not " + p);
+            if (!List.of("windows", "macos", "linux").contains(p)) throw new MojoExecutionException("platforms takes windows, macos and/or linux, not " + p);
         }
         if (!plats.contains("macos") && (macosPermissions != null || macosPermissionsNotNeeded != null || macosInfoPlist != null
                 || macosDocumentTypes != null || macosImportedTypes != null || macosForms != null || macosIcon != null
@@ -169,8 +171,10 @@ public final class ExeMojo extends AbstractMojo {
                 stamper.manifest = manifest;
                 exes = stamper.run(archs(), installDir);
             }
-            var macFiles = plats.contains("macos") ? macos() : Map.<String, File>of();
-            if (release != null ? release : source.equals("url")) writeRelease(exes, macFiles);
+            var binaries = new LinkedHashMap<String, File>();
+            if (plats.contains("macos")) binaries.putAll(macos());
+            if (plats.contains("linux")) binaries.putAll(linux());
+            if (release != null ? release : source.equals("url")) writeRelease(exes, binaries);
         } catch (MojoExecutionException e) {
             throw e;
         } catch (Exception e) {
@@ -244,6 +248,20 @@ public final class ExeMojo extends AbstractMojo {
         return files;
     }
 
+    /** The Linux binaries (jr PRP 0025), keyed "exe/linux-<arch>" for the release. source=path with no jarPath: built on
+     *  Linux, the build's own jar; built elsewhere that path means nothing on Linux, so the jar is expected beside the binary. */
+    private Map<String, File> linux() throws Exception {
+        var lin = new LinuxOutputs(getLog(), outputDirectory, name);
+        var local = javaArgs == null && source.equals("path") && jarPath == null;
+        jarPathOverride = local && !System.getProperty("os.name", "").startsWith("Linux") ? jar.getName() : null;
+        if (jarPathOverride != null) getLog().info("Linux binary: expects " + jar.getName() + " beside it (set jarPath, or source maven/url, to change that)");
+        var cfg = render(new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_EMPTY), config());
+        jarPathOverride = null;
+        var files = new LinkedHashMap<String, File>();
+        for (var arch : LinuxOutputs.architectures(linuxArchitectures)) files.put("exe/" + LinuxOutputs.platform(arch), lin.binary(arch, cfg));
+        return files;
+    }
+
     private JarSource jarSource() throws MojoExecutionException {
         return switch (source) {
             case "path" -> new JarSource().path(jarPathOverride != null ? jarPathOverride : jarPath != null ? jarPath : jar.getAbsolutePath());
@@ -268,7 +286,7 @@ public final class ExeMojo extends AbstractMojo {
         return m;
     }
 
-    private void writeRelease(Map<String, File> exes, Map<String, File> macFiles) throws Exception {
+    private void writeRelease(Map<String, File> exes, Map<String, File> binaries) throws Exception {
         var base = releaseBaseUrl;
         if (base == null && resolvedJarUrl != null) base = resolvedJarUrl.substring(0, resolvedJarUrl.lastIndexOf('/') + 1);
         if (base == null || !base.startsWith("https://")) {
@@ -279,7 +297,7 @@ public final class ExeMojo extends AbstractMojo {
         if (nativeBake() != null) extra.addAll(nativeBake().zips);
         var jarName = resolvedJarUrl != null && source.equals("url") ? resolvedJarUrl.substring(resolvedJarUrl.lastIndexOf('/') + 1) : jar.getName();
         new ReleaseWriter(getLog(), releaseDirectory, name, appId, appVersion, updateChannel, base)
-                .write(exes, macFiles, withJar ? jar : null, jarName, extra, updateMergeFrom);
+                .write(exes, binaries, withJar ? jar : null, jarName, extra, updateMergeFrom);
     }
 
     private List<String> archs() {
