@@ -70,6 +70,9 @@ public final class ExeMojo extends AbstractMojo {
     /** Where each platform's zip is downloaded from; {sha8}, {platform}, {name} and {ext} are replaced. Default: the release's
      *  base url (releaseBaseUrl, else the folder of jarUrl) plus the zip's file name. */
     @Parameter(property = "jr.nativeUrl") String nativeUrl;
+    /** The base name of the native library zips and of the library inside them; default the exe's name. Two exes over one
+     *  library give the same nativeName and the same file: their zips are then byte-identical, so jr downloads it once. */
+    @Parameter(property = "jr.nativeName") String nativeName;
     /** Compression level of each native library zip, 0 to 9 (java.util.zip.Deflater); default 9, the maximum. The zip stays reproducible at any level. */
     @Parameter(property = "jr.nativeZipLevel", defaultValue = "9") int nativeZipLevel;
     /** Per-launch check of the native library: crc32 (jr's default), sha256 or none. */
@@ -328,7 +331,7 @@ public final class ExeMojo extends AbstractMojo {
             String base = releaseBaseUrl;
             if (base == null && resolvedJarUrl != null) base = resolvedJarUrl.substring(0, resolvedJarUrl.lastIndexOf('/') + 1);
             if (base != null && !base.endsWith("/")) base += "/";
-            nativeBake = new NativeBake(nativeLibraries, name, new File(outputDirectory, "native"), nativeUrl, base, nativeVerify, nativeZipLevel);
+            nativeBake = new NativeBake(nativeLibraries, nativeName == null || nativeName.isBlank() ? name : nativeName, new File(outputDirectory, "native"), nativeUrl, base, nativeVerify, nativeZipLevel);
             for (var z : nativeBake.zips) getLog().info("native library zip: " + z);
         }
         return nativeBake;

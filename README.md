@@ -67,6 +67,7 @@ mvn -Djr.installDir=<dir> package    also copies the exe to <dir>
 - `jvmMode` (`dll` runs the JVM inside the exe, so the process carries the app's name), `vmArgs` (a list), `appArgs` (a list), `javaArgs` (instead of a jar, for a classpath launch), `aot`.
 - `icon` (a 256px PNG-compressed entry; if the small caption icon looks smeared, add hand-drawn 16-32px entries case by case, see jr's README and `icon/jr-icon.ico`), `fileDescription` (what Task Manager shows, default the name), `productName`, `companyName`, `copyright`.
 - `architectures`: `x86_64` (default) and/or `arm64`; with several, the exes are named `<name>-windows-<arch>.exe`.
+- `nativeName` (`jr.nativeName`, default `name`): the base name of the native zips. Two exes over one library set the same value and download it once.
 - `nativeLibraries`, `nativeUrl` (`jr.nativeUrl`), `nativeVerify` (`jr.nativeVerify`), `nativeZipLevel` (`jr.nativeZipLevel`, 0-9, default 9): a GraalVM-built native library per platform, and how jr checks it at every launch. See "Native images" below: the plugin does not build them, and there is no on/off switch.
 - `outputDirectory` (default `target/jr`), `installDir` (`jr.installDir`), `skip` (`jr.skip`).
 
